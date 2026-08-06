@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Counter - Dynamic Hybrid Engine</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #090d16;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .engine-card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 24px;
+      padding: 30px;
+      width: 440px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+      text-align: center;
+    }
+    .badge {
+      background: #0284c7;
+      color: white;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+    .display {
+      font-size: 75px;
+      font-weight: 800;
+      color: #38bdf8;
+      margin: 10px 0;
+      font-family: monospace;
+      text-shadow: 0 0 20px rgba(56,189,248,0.3);
+    }
+    .step-box {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 15px;
+      font-size: 14px;
+      color: #9ca3af;
+    }
+    .step-box input {
+      width: 60px;
+      background: #1f2937;
+      border: 1px solid #374151;
+      color: #38bdf8;
+      border-radius: 8px;
+      padding: 5px;
+      text-align: center;
+      font-weight: bold;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+    button {
+      background: #1f2937;
+      color: white;
+      border: 1px solid #374151;
+      padding: 12px;
+      border-radius: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:hover {
+      background: #374151;
+      border-color: #38bdf8;
+    }
+    .btn-voice {
+      grid-column: span 2;
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      border: none;
+    }
+    .btn-lang-toggle {
+      grid-column: span 1;
+      background: #0f172a;
+      border: 1px solid #0284c7;
+      color: #38bdf8;
+    }
+    .btn-voice.listening {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+    }
+    .history-bar {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 15px;
+      font-size: 13px;
+      color: #9ca3af;
+    }
+    .log-box {
+      margin-top: 15px;
+      max-height: 80px;
+      overflow-y: auto;
+      background: #0d131f;
+      border-radius: 10px;
+      padding: 8px;
+      font-size: 11px;
+      text-align: left;
+      color: #6b7280;
+    }
+    .log-item {
+      margin-bottom: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="engine-card">
+    <span class="badge">v3.5 Stable Engine</span>
+    <h2>AI Counter</h2>
+    <div class="display" id="counterDisplay">0</div>
+
+    <div class="step-box">
+      <label for="stepValue">Step Value:</label>
+      <input type="number" id="stepValue" value="1" min="1" onchange="updateStep()">
+    </div>
+
+    <div class="controls">
+      <button onclick="executeAction('DECREMENT')">Minus</button>
+      <button onclick="executeAction('RESET')" style="color: #ef4444;">Reset</button>
+      <button onclick="executeAction('INCREMENT')">Plus</button>
+      <button onclick="undo()" id="undoBtn" disabled>Undo</button>
+      <button onclick="speakCurrentValue()">Speak</button>
+      <button onclick="redo()" id="redoBtn" disabled>Redo</button>
+      <button class="btn-voice" id="voiceBtn" onclick="toggleVoiceEngine()">Enable Voice Control</button>
+      <button class="btn-lang-toggle" id="langTag" onclick="quickSwitchLang()">Lang: AR</button>
+    </div>
+
+    <div class="history-bar">
+      <span>Status: <strong id="engineStatus" style="color:#10b981;">Ready</strong></span>
+      <span>History: <strong id="historyCount">1/1</strong></span>
+    </div>
+
+    <div class="log-box" id="logBox">
+      <div class="log-item">> System Initialized.</div>
+    </div>
+  </div>
+
+  <script>
+    let history = JSON.parse(localStorage.getItem('counter_history')) || [0];
+    let currentIndex = history.length - 1;
+    let step = 1;
+    let rec = null;
+    let shouldListen = false;
+    let currentLang = 'ar-SA'; // البداية تكون بالعربي
+
+    function saveState() {
+      localStorage.setItem('counter_history', JSON.stringify(history));
+    }
+
+    function addLog(msg) {
+      const logBox = document.getElementById('logBox');
+      const time = new Date().toLocaleTimeString();
+      logBox.innerHTML = `<div class="log-item">[${time}] ${msg}</div>` + logBox.innerHTML;
+    }
+
+    function updateStep() {
+      const val = parseInt(document.getElementById('stepValue').value);
+      step = isNaN(val) || val < 1 ? 1 : val;
+    }
+
+    function render() {
+      const currentValue = history[currentIndex];
+      document.getElementById('counterDisplay').innerText = currentValue;
+      document.getElementById('historyCount').innerText = `${currentIndex + 1}/${history.length}`;
+      document.getElementById('undoBtn').disabled = currentIndex === 0;
+      document.getElementById('redoBtn').disabled = currentIndex === history.length - 1;
+      saveState();
+    }
+
+    function executeAction(type, payload = null, source = 'Manual') {
+      let currentStep = payload !== null ? payload : step;
+      let nextValue = history[currentIndex];
+
+      if (type === 'INCREMENT') nextValue += currentStep;
+      if (type === 'DECREMENT') nextValue -= currentStep;
+      if (type === 'MULTIPLY') nextValue *= 2;
+      if (type === 'RESET') nextValue = 0;
+
+      history = history.slice(0, currentIndex + 1);
+      history.push(nextValue);
+      currentIndex++;
+      render();
+      addLog(`Action: ${type} (${nextValue}) via ${source}`);
+    }
+
+    function undo() {
+      if (currentIndex > 0) {
+        currentIndex--;
+        render();
+        addLog('Action: Undo');
+      }
+    }
+
+    function redo() {
+      if (currentIndex < history.length - 1) {
+        currentIndex++;
+        render();
+        addLog('Action: Redo');
+      }
+    }
+
+    function speakCurrentValue() {
+      const msg = new SpeechSynthesisUtterance(`Current value is ${history[currentIndex]}`);
+      window.speechSynthesis.speak(msg);
+    }
+
+    function quickSwitchLang() {
+      currentLang = (currentLang === 'ar-SA') ? 'en-US' : 'ar-SA';
+      document.getElementById('langTag').innerText = `Lang: ${currentLang === 'ar-SA' ? 'AR' : 'EN'}`;
+      if (shouldListen && rec) {
+        rec.stop(); // يعيد التشغيل فوراً باللغة الجديدة وبدون إذن مايك
+      }
+    }
+
+    // Voice Engine Core
+    function toggleVoiceEngine() {
+      const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Speech) return alert("Your browser does not support Speech Recognition. Please use Google Chrome.");
+
+      const btn = document.getElementById('voiceBtn');
+
+      if (shouldListen) {
+        shouldListen = false;
+        if (rec) rec.stop();
+        document.getElementById('engineStatus').innerText = "Stopped";
+        btn.innerText = "Enable Voice Control";
+        btn.classList.remove('listening');
+        return;
+      }
+
+      shouldListen = true;
+      btn.innerText = "Listening Mode Active...";
+      btn.classList.add('listening');
+      initRecognizer();
+    }
+
+    function initRecognizer() {
+      const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+      rec = new Speech();
+      rec.lang = currentLang;
+      rec.continuous = true;
+      rec.interimResults = false;
+
+      rec.onstart = () => {
+        document.getElementById('engineStatus').innerText = `Listening (${currentLang === 'ar-SA' ? 'AR' : 'EN'})...`;
+      };
+
+      rec.onresult = (e) => {
+        const lastIndex = e.results.length - 1;
+        const text = e.results[lastIndex][0].transcript.toLowerCase().trim();
+        document.getElementById('engineStatus').innerText = `Detected: "${text}"`;
+
+        // قائمة الشروط الشاملة (عربي + إنجليزي + عامية)
+        const isIncrement = ["add", "plus", "increment", "زيد", "إضافة", "زائد", "زود", "أضف"].some(w => text.includes(w));
+        const isDecrement = ["minus", "sub", "decrement", "less", "نقص", "تقليل", "ناقص", "طرح", "قلل"].some(w => text.includes(w));
+        const isMultiply = ["multiply", "double", "اضرب", "ضاعف", "ضرب"].some(w => text.includes(w));
+        const isUndo = ["undo", "back", "تراجع", "ارجع", "رجوع"].some(w => text.includes(w));
+        const isReset = ["reset", "clear", "تصفير", "اعادة", "صفر", "مسح"].some(w => text.includes(w));
+
+        const matchNum = text.match(/\d+/);
+        const parsedNum = matchNum ? parseInt(matchNum[0]) : null;
+
+        if (isIncrement) executeAction('INCREMENT', parsedNum, 'Voice');
+        else if (isDecrement) executeAction('DECREMENT', parsedNum, 'Voice');
+        else if (isMultiply) executeAction('MULTIPLY', null, 'Voice');
+        else if (isUndo) undo();
+        else if (isReset) executeAction('RESET', null, 'Voice');
+      };
+
+      rec.onend = () => {
+        if (shouldListen) {
+          initRecognizer(); // إعادة التشغيل السلسة عند التوقف أو تغيير اللغة
+        }
+      };
+
+      rec.onerror = (e) => {
+        if (shouldListen && e.error !== 'aborted') {
+          setTimeout(() => { if (shouldListen) initRecognizer(); }, 300);
+        }
+      };
+
+      rec.start();
+    }
+
+    render();
+  </script>
+</body>
+</html>
