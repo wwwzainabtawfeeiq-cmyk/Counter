@@ -1,0 +1,125 @@
+/* style.css */
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: #090d16;
+  color: #f8fafc;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  margin: 0;
+}
+
+.engine-card {
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: 24px;
+  padding: 30px;
+  width: 440px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+  text-align: center;
+}
+
+.badge {
+  background: #0284c7;
+  color: white;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.display {
+  font-size: 75px;
+  font-weight: 800;
+  color: #38bdf8;
+  margin: 10px 0;
+  font-family: monospace;
+  text-shadow: 0 0 20px rgba(56,189,248,0.3);
+}
+
+.step-box {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 15px;
+  font-size: 14px;
+  color: #9ca3af;
+}
+
+.step-box input {
+  width: 60px;
+  background: #1f2937;
+  border: 1px solid #374151;
+  color: #38bdf8;
+  border-radius: 8px;
+  padding: 5px;
+  text-align: center;
+  font-weight: bold;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+button {
+  background: #1f2937;
+  color: white;
+  border: 1px solid #374151;
+  padding: 12px;
+  border-radius: 12px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+button:hover {
+  background: #374151;
+  border-color: #38bdf8;
+}
+
+.btn-voice {
+  grid-column: span 2;
+  background: linear-gradient(135deg, #0284c7, #4f46e5);
+  border: none;
+}
+
+.btn-lang-toggle {
+  grid-column: span 1;
+  background: #0f172a;
+  border: 1px solid #0284c7;
+  color: #38bdf8;
+}
+
+.btn-voice.listening {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+}
+
+.history-bar {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 15px;
+  font-size: 13px;
+  color: #9ca3af;
+}
+
+.log-box {
+  margin-top: 15px;
+  max-height: 80px;
+  overflow-y: auto;
+  background: #0d131f;
+  border-radius: 10px;
+  padding: 8px;
+  font-size: 11px;
+  text-align: left;
+  color: #6b7280;
+}
+
+.log-item {
+  margin-bottom: 4px;
+}
